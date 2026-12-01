@@ -418,10 +418,16 @@ export function reviewRecords() {
   }
 }
 
+// 現場だけの顔で、担当の欄が空の時の字(11-26 15:17 船長「b」。モック v02 の A07 の字のまま)。
+// 現場の連絡は、案内を送った人(LINE・SMS)から届く。担当・電話の欄は空のまま。全部の顔では、今のまま
+export const TANTO_NASHI_GENBA = '案内が届いたLINE・SMSの相手へ確認してください。指定入口が見つからない・現地と違う時は、別の入口から入らず元の連絡先へ。';
+
 export function showContact(project) {
   const box = panel('担当者へ確認する');
   if (!project) { paragraph(box, '受け取った連絡にある担当者へ、現場名と場所を確認してください。連絡を受け取ったら「現場を追加する」に残せます。'); return; }
-  paragraph(box, project.site_info?.contact || 'この現場の担当者は未登録です。');
+  const contact = project.site_info?.contact;
+  const empty = !String(contact ?? '').trim();
+  paragraph(box, empty && genbaDake() ? TANTO_NASHI_GENBA : (contact || 'この現場の担当者は未登録です。'));
   const phone = contactPhone(project);
   if (phone) box.append($('a', `電話する：${phone}`, { href: `tel:${phone}`, className: 'local-action' }));
 }

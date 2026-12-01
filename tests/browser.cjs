@@ -1111,6 +1111,24 @@ async function inject(page, mode) {
     assert.equal(JSON.parse(await page.evaluate(()=>rawStored())).projects.length,1,'no new site appears');
     assert.deepEqual(page.errors,[]);await context.close();
   });
+  // 11-26 15:17 船長「b」(A07):現場だけの顔で、担当の欄が空の時だけ、「担当者へ確認する」は、案内が届いた LINE・SMS の相手への確認を出す。
+  // 担当・電話の欄は空のまま(電話の印は出ない)。担当が入っている時と、全部の顔では、今のまま
+  await run('contact: in 現場だけ, 担当者へ確認する on a site with no 担当 points back to the LINE・SMS sender (no phone, nothing written); with a 担当 it shows the name and the phone; in 全部 the empty one still says 未登録', async () => {
+    const A07='案内が届いたLINE・SMSの相手へ確認してください。指定入口が見つからない・現地と違う時は、別の入口から入らず元の連絡先へ。';
+    const look=async(d,kao)=>{const {page,context}=await setup(JSON.stringify(d),{kao});await ready(page);await click(page,'.site-card');await page.locator('#screen-handover.active').waitFor();
+      assert.equal(await page.locator('#btn-project-contact').isVisible(),true,`${kao}: the button is there`);
+      const before=await page.evaluate(()=>rawStored());
+      await click(page,'#btn-project-contact');const box=page.locator('#local-dialog');await box.waitFor();
+      const r={text:await box.locator('p').allInnerTexts(),tel:await box.locator('a[href^="tel:"]').count()};
+      await click(page,'#local-dialog .local-close');assert.equal(await page.evaluate(()=>rawStored()),before,`${kao}: looking writes nothing`);
+      assert.deepEqual(page.errors,[]);await context.close();return r;};
+    const blank=fixture();blank.projects[0].site_info={contact:'',contact_phone:''};
+    const spaces=fixture();spaces.projects[0].site_info={contact:'  '};
+    for(const d of [fixture(),blank,spaces]) assert.deepEqual(await look(d,'genba'),{text:[A07],tel:0});
+    assert.deepEqual(await look(withContact(),'genba'),{text:['架空の田中'],tel:1});
+    assert.deepEqual(await look(fixture(),'zenbu'),{text:['この現場の担当者は未登録です。'],tel:0});
+    assert.deepEqual(await look(withContact(),'zenbu'),{text:['架空の田中'],tel:1});
+  });
   // The old UI's Firebase module is stubbed for behavior tests, never connected to a database.
   await run('old UI first use does not initialize storage; contact choices remain available', async () => {
     const {page,context}=await setup(null,{old:true}); await click(page,'[data-tab="tab-admin"]');
